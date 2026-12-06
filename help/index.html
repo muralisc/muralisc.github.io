@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>help</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f0f0f;
+      --text: #e8e8e8;
+      --muted: #888;
+      --border: #222;
+      --accent: #c8a96e;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'SF Mono', 'Fira Code', 'Courier New', monospace;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 3rem 1.5rem;
+      line-height: 1.6;
+    }
+
+    main { width: 100%; max-width: 640px; display: flex; flex-direction: column; gap: 2.5rem; }
+
+    h1 { font-size: clamp(1.4rem, 5vw, 2rem); font-weight: 300; letter-spacing: 0.1em; }
+    h1 a { color: var(--muted); text-decoration: none; }
+    h1 a:hover { color: var(--accent); }
+
+    h2 { font-size: 1.1rem; font-weight: 400; color: var(--accent); margin-bottom: 0.75rem; }
+    p { font-size: 0.9rem; color: var(--muted); margin-bottom: 0.75rem; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-bottom: 1rem; }
+    th, td { text-align: left; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-weight: 400; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; }
+
+    code { color: var(--accent); }
+
+    ul { list-style: none; display: flex; flex-direction: column; gap: 0.5rem; font-size: 0.85rem; }
+    ul a {
+      display: block;
+      padding: 0.6rem 0.9rem;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      color: var(--text);
+      text-decoration: none;
+      overflow-wrap: anywhere;
+      transition: border-color 0.15s, color 0.15s;
+    }
+    ul a:hover { border-color: var(--accent); color: var(--accent); }
+    ul a span { display: block; color: var(--muted); font-size: 0.75rem; }
+
+    .note { font-size: 0.8rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1><a href="/">muralisc</a> / help</h1>
+
+    <section>
+      <h2>routineclock</h2>
+      <p>Shows the current time, plus time elapsed and remaining inside a daily window. Outside the window it shows a rotating quote. Set the window with URL params.</p>
+
+      <table>
+        <tr><th>Param</th><th>Format</th><th>Default</th></tr>
+        <tr><td><code>start</code></td><td><code>HHMM</code> or <code>HH:MM</code> (24h)</td><td>09:30</td></tr>
+        <tr><td><code>end</code></td><td><code>HHMM</code> or <code>HH:MM</code> (24h)</td><td>18:30</td></tr>
+      </table>
+
+      <p class="note">Three digits work too (<code>930</code> = 09:30). Invalid values (bad format, hour &gt; 23, minute &gt; 59) fall back to the default. The window must not cross midnight: <code>start</code> has to be earlier than <code>end</code>.</p>
+    </section>
+
+    <section>
+      <h2>Examples</h2>
+      <ul>
+        <li><a href="/routineclock/">/routineclock/<span>defaults: 09:30 – 18:30</span></a></li>
+        <li><a href="/routineclock/?start=0800&amp;end=1700">/routineclock/?start=0800&amp;end=1700<span>08:00 – 17:00</span></a></li>
+        <li><a href="/routineclock/?start=10:00&amp;end=19:00">/routineclock/?start=10:00&amp;end=19:00<span>colon format</span></a></li>
+        <li><a href="/routineclock/?end=1600">/routineclock/?end=1600<span>only one param: 09:30 – 16:00</span></a></li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>
