@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>winddownclock</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f0f0f;
+      --accent: #c8a96e;
+      --text: #e8e8e8;
+      --muted: #999;
+      --day: #7aaccc;
+      --wind: #c8a96e;
+      --sleep: #9a8cc8;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'SF Mono', 'Fira Code', 'Courier New', monospace;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2.5rem;
+      padding: 2rem;
+      text-align: center;
+    }
+
+    .clock {
+      font-size: clamp(1.6rem, 5vw, 2.8rem);
+      font-weight: 300;
+      letter-spacing: 0.05em;
+      line-height: 1;
+    }
+
+    .clock .seconds { color: var(--muted); font-size: 0.55em; }
+
+    .stat { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; }
+
+    .stat-label {
+      font-size: 1.1rem;
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+      color: var(--muted);
+    }
+
+    .stat-value {
+      font-size: clamp(3.5rem, 14vw, 9rem);
+      font-weight: 400;
+      letter-spacing: 0.04em;
+      line-height: 1.1;
+    }
+
+    .stat-value .seconds { font-size: 0.4em; opacity: 0.6; }
+
+    .phase-day   .stat-value { color: var(--day); }
+    .phase-wind  .stat-value { color: var(--wind); }
+    .phase-sleep .stat-value { color: var(--sleep); }
+
+    .message {
+      max-width: 520px;
+      font-size: clamp(1rem, 3vw, 1.4rem);
+      font-family: Georgia, 'Times New Roman', serif;
+      font-style: italic;
+      color: var(--accent);
+      line-height: 1.6;
+    }
+
+    .schedule {
+      display: flex;
+      gap: 2rem;
+      flex-wrap: wrap;
+      justify-content: center;
+      font-size: 1rem;
+      color: #888;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .schedule .active { color: var(--text); }
+
+    @media (max-width: 480px) {
+      body { gap: 1.5rem; padding: 1.5rem; }
+      .schedule { flex-direction: column; gap: 0.5rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="clock">
+    <span id="hhmm">--:--</span><span class="seconds">:<span id="ss">--</span></span>
+  </div>
+
+  <div id="main" class="stat">
+    <span class="stat-label" id="label">Until wind-down</span>
+    <span class="stat-value" id="countdown">--:--</span>
+  </div>
+
+  <div class="message" id="message"></div>
+
+  <div class="schedule">
+    <span id="s-wind">wind-down --:--</span>
+    <span id="s-bed">bed --:--</span>
+    <span id="s-wake">wake --:--</span>
+  </div>
+
+  <script>
+    function pad(n) { return String(n).padStart(2, '0'); }
+
+    // Parse "HHMM" or "HH:MM" → minutes since midnight; default on bad input
+    function parseTime(str, def) {
+      if (!str) return def;
+      const clean = str.replace(':', '');
+      if (!/^\d{3,4}$/.test(clean)) return def;
+      const p = clean.padStart(4, '0');
+      const h = parseInt(p.slice(0, 2), 10), m = parseInt(p.slice(2, 4), 10);
+      if (h > 23 || m > 59) return def;
+      return h * 60 + m;
+    }
+
+    // Parse hours (e.g. "8", "7.5") → minutes; default on bad input
+    function parseHours(str, def, max) {
+      if (!str) return def;
+      const v = Number(str);
+      if (!isFinite(v) || v < 0 || v > max) return def;
+      return Math.round(v * 60);
+    }
+
+    const DAY = 24 * 60;
+    const mod = (a, n) => ((a % n) + n) % n;
+    const label = mins => `${pad(Math.floor(mins / 60))}:${pad(mins % 60)}`;
+
+    const params = new URLSearchParams(location.search);
+    const WAKE  = parseTime(params.get('wake'), 6 * 60 + 30);
+    const SLEEP = parseHours(params.get('sleep'), 8 * 60, 16);
+    const WIND  = parseHours(params.get('wind'), 60, 8);
+
+    const BED       = mod(WAKE - SLEEP, DAY);
+    const WIND_DOWN = mod(BED - WIND, DAY);
+
+    // Offsets (minutes after waking) at which each phase starts
+    const WIND_OFFSET = DAY - SLEEP - WIND;
+    const BED_OFFSET  = DAY - SLEEP;
+
+    document.getElementById('s-wind').textContent = `wind-down ${label(WIND_DOWN)}`;
+    document.getElementById('s-bed').textContent  = `bed ${label(BED)}`;
+    document.getElementById('s-wake').textContent = `wake ${label(WAKE)}`;
+
+    const PHASES = {
+      day:   { cls: 'phase-day',   label: `Until wind-down ${label(WIND_DOWN)}`, el: 's-wind', title: 'wind-down',
+               msg: '' },
+      wind:  { cls: 'phase-wind',  label: `Until bed ${label(BED)}`,             el: 's-bed',  title: 'bed',
+               msg: 'Wind down. Screens off, lights low.' },
+      sleep: { cls: 'phase-sleep', label: `Until wake ${label(WAKE)}`,           el: 's-wake', title: 'wake',
+               msg: 'You should be asleep.' },
+    };
+
+    function tick() {
+      const now = new Date();
+      const h = now.getHours(), m = now.getMinutes(), s = now.getSeconds();
+      document.getElementById('hhmm').textContent = `${pad(h)}:${pad(m)}`;
+      document.getElementById('ss').textContent   = pad(s);
+
+      // Seconds since today's (or yesterday's) wake time
+      const sinceWake = mod((h * 60 + m - WAKE) * 60 + s, DAY * 60);
+
+      let phase, target;
+      if (sinceWake < WIND_OFFSET * 60)     { phase = 'day';   target = WIND_OFFSET * 60; }
+      else if (sinceWake < BED_OFFSET * 60) { phase = 'wind';  target = BED_OFFSET * 60; }
+      else                                  { phase = 'sleep'; target = DAY * 60; }
+
+      const left = target - sinceWake;
+      const lh = Math.floor(left / 3600), lm = Math.floor(left / 60) % 60, ls = left % 60;
+      const p = PHASES[phase];
+
+      document.getElementById('main').className = `stat ${p.cls}`;
+      document.getElementById('label').textContent = p.label;
+      document.getElementById('countdown').innerHTML =
+        `${pad(lh)}:${pad(lm)}<span class="seconds">:${pad(ls)}</span>`;
+      document.getElementById('message').textContent = p.msg;
+      document.getElementById('message').style.display = p.msg ? '' : 'none';
+      for (const k of ['s-wind', 's-bed', 's-wake'])
+        document.getElementById(k).classList.toggle('active', k === p.el);
+
+      document.title = `-${pad(lh)}:${pad(lm)} ${p.title} | winddownclock`;
+    }
+
+    tick();
+    setInterval(tick, 1000);
+  </script>
+</body>
+</html>

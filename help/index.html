@@ -76,12 +76,29 @@
     </section>
 
     <section>
+      <h2>winddownclock</h2>
+      <p>Given a wake-up time, works back to bedtime (wake &minus; sleep) and wind-down (bed &minus; wind), and counts down to the next one: until wind-down during the day, until bed while winding down, and until wake while asleep.</p>
+
+      <table>
+        <tr><th>Param</th><th>Format</th><th>Default</th></tr>
+        <tr><td><code>wake</code></td><td><code>HHMM</code> or <code>HH:MM</code> (24h)</td><td>06:30</td></tr>
+        <tr><td><code>sleep</code></td><td>hours, decimals ok (0&ndash;16)</td><td>8</td></tr>
+        <tr><td><code>wind</code></td><td>hours, decimals ok (0&ndash;8)</td><td>1</td></tr>
+      </table>
+
+      <p class="note">With the defaults: wind-down 21:30, bed 22:30, wake 06:30. Invalid values fall back to the default.</p>
+    </section>
+
+    <section>
       <h2>Examples</h2>
       <ul>
         <li><a href="/routineclock/">/routineclock/<span>defaults: 09:30 – 18:30</span></a></li>
         <li><a href="/routineclock/?start=0800&amp;end=1700">/routineclock/?start=0800&amp;end=1700<span>08:00 – 17:00</span></a></li>
         <li><a href="/routineclock/?start=10:00&amp;end=19:00">/routineclock/?start=10:00&amp;end=19:00<span>colon format</span></a></li>
         <li><a href="/routineclock/?end=1600">/routineclock/?end=1600<span>only one param: 09:30 – 16:00</span></a></li>
+        <li><a href="/winddownclock/">/winddownclock/<span>defaults: wake 06:30, 8h sleep, 1h wind-down</span></a></li>
+        <li><a href="/winddownclock/?wake=0700">/winddownclock/?wake=0700<span>wind-down 22:00, bed 23:00</span></a></li>
+        <li><a href="/winddownclock/?wake=6:00&amp;sleep=7.5&amp;wind=0.5">/winddownclock/?wake=6:00&amp;sleep=7.5&amp;wind=0.5<span>wind-down 22:00, bed 22:30</span></a></li>
       </ul>
     </section>
   </main>
