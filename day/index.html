@@ -12,7 +12,7 @@
       --text: #e8e8e8;
       --muted: #999;
       --accent: #c8a96e;
-      --phase: #6fa8dc;
+      --phase: #4a94ff;
     }
 
     body {
@@ -180,9 +180,9 @@
       const exEnd = mod(c.wake + c.exercise, DAY);
       return [
         { id: 'sleep',    name: 'sleep',     s: bed,      e: c.wake,   color: '#9a8cc8', short: 'wake',      target: 'wake at' },
-        { id: 'exercise', name: 'exercise',  s: c.wake,   e: exEnd,    color: '#8fd18a', short: 'done',      target: 'move until' },
+        { id: 'exercise', name: 'exercise',  s: c.wake,   e: exEnd,    color: '#b8f4ff', short: 'done',      target: 'move until' },
         { id: 'morning',  name: 'morning',   s: exEnd,    e: c.start,  color: '#9a9a9a', short: 'work',      target: 'work starts' },
-        { id: 'work',     name: 'work',      s: c.start,  e: c.end,    color: '#6fa8dc', short: 'stop',      target: 'stop work at' },
+        { id: 'work',     name: 'work',      s: c.start,  e: c.end,    color: '#4a94ff', short: 'stop',      target: 'stop work at' },
         { id: 'evening',  name: 'evening',   s: c.end,    e: windDown, color: '#d6b56e', short: 'wind-down', target: 'wind-down at' },
         { id: 'wind',     name: 'wind down', s: windDown, e: bed,      color: '#e07f5f', short: 'bed',       target: 'lights out' },
       ];
