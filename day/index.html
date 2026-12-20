@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>day</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f0f0f;
+      --text: #e8e8e8;
+      --muted: #999;
+      --accent: #c8a96e;
+      --phase: #6fa8dc;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'SF Mono', 'Fira Code', 'Courier New', monospace;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2rem;
+      padding: 2rem 1.25rem;
+      text-align: center;
+    }
+
+    .dial {
+      position: relative;
+      width: min(88vw, 62vh, 560px);
+      aspect-ratio: 1;
+    }
+    .dial svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .dial .tick { fill: #777; font-size: 11px; font-family: inherit; }
+
+    .center {
+      position: absolute;
+      inset: 18%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.3em;
+      font-size: min(4.2vw, 2.9vh, 27px);
+    }
+    .phase {
+      font-size: 0.72em;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--phase);
+    }
+    .clock { font-size: 1.15em; font-weight: 300; letter-spacing: 0.05em; }
+    .clock .seconds { color: var(--muted); font-size: 0.6em; }
+    .countdown {
+      font-size: 2.8em;
+      line-height: 1.05;
+      letter-spacing: 0.02em;
+      color: var(--phase);
+    }
+    .countdown .seconds { font-size: 0.4em; opacity: 0.6; }
+    .target { font-size: 0.62em; color: var(--muted); letter-spacing: 0.06em; }
+
+    .message {
+      max-width: 520px;
+      min-height: 3.2em;
+      font-size: clamp(1rem, 2.6vw, 1.3rem);
+      font-family: Georgia, 'Times New Roman', serif;
+      font-style: italic;
+      color: var(--accent);
+      line-height: 1.6;
+    }
+    .message .author {
+      display: block;
+      font-family: 'SF Mono', 'Fira Code', 'Courier New', monospace;
+      font-style: normal;
+      font-size: 0.7em;
+      color: var(--muted);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-top: 0.4rem;
+    }
+
+    .schedule {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.6rem 1.6rem;
+      font-size: 0.85rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #888;
+      list-style: none;
+    }
+    .schedule li { display: flex; align-items: center; gap: 0.5rem; }
+    .schedule .dot { width: 0.6rem; height: 0.6rem; border-radius: 50%; opacity: 0.45; }
+    .schedule .active { color: var(--text); }
+    .schedule .active .dot { opacity: 1; }
+
+    .warn { font-size: 0.8rem; color: #e07f5f; }
+    .warn:empty { display: none; }
+
+    footer { font-size: 0.75rem; letter-spacing: 0.1em; }
+    footer a { color: #777; text-decoration: none; }
+    footer a:hover { color: var(--accent); }
+  </style>
+</head>
+<body>
+
+  <div class="dial">
+    <svg viewBox="0 0 360 360" role="img" id="ring" aria-label="24-hour day ring">
+      <circle cx="180" cy="180" r="160" fill="none" stroke="#1c1c1c" stroke-width="20"></circle>
+      <g id="segs"></g>
+      <text class="tick" x="180" y="44" text-anchor="middle" dominant-baseline="middle">00</text>
+      <text class="tick" x="318" y="180" text-anchor="middle" dominant-baseline="middle">06</text>
+      <text class="tick" x="180" y="318" text-anchor="middle" dominant-baseline="middle">12</text>
+      <text class="tick" x="42" y="180" text-anchor="middle" dominant-baseline="middle">18</text>
+      <circle id="now" cx="180" cy="20" r="11" fill="#fff" stroke="#0f0f0f" stroke-width="4"></circle>
+    </svg>
+    <div class="center">
+      <div class="phase" id="phase">--</div>
+      <div class="clock"><span id="hhmm">--:--</span><span class="seconds">:<span id="ss">--</span></span></div>
+      <div class="countdown" id="countdown">--:--</div>
+      <div class="target" id="target"></div>
+    </div>
+  </div>
+
+  <div class="message" id="message"></div>
+
+  <ul class="schedule" id="schedule"></ul>
+
+  <div class="warn" id="warn"></div>
+
+  <footer><a href="/help/#day">settings</a></footer>
+
+  <script>
+    // The same day model as the watch app (routine-watch/Sources/RoutineCore/Schedule.swift).
+    // Keep defaults, phases and colours in step with it.
+
+    const DAY = 24 * 60;
+    const mod = (a, n) => ((a % n) + n) % n;
+    const pad = n => String(n).padStart(2, '0');
+    const label = mins => `${pad(Math.floor(mod(mins, DAY) / 60))}:${pad(mod(mins, DAY) % 60)}`;
+
+    // "HHMM", "HMM" or "HH:MM" → minutes after midnight, or null.
+    function parseTime(str) {
+      if (!str) return null;
+      const clean = str.replace(':', '');
+      if (!/^\d{3,4}$/.test(clean)) return null;
+      const p = clean.padStart(4, '0');
+      const h = +p.slice(0, 2), m = +p.slice(2);
+      return h > 23 || m > 59 ? null : h * 60 + m;
+    }
+    // A number in [0, max] scaled to minutes, or null.
+    function parseNum(str, max, scale) {
+      if (str === null || str === '') return null;
+      const v = Number(str);
+      return isFinite(v) && v >= 0 && v <= max ? Math.round(v * scale) : null;
+    }
+
+    const DEFAULTS = { wake: 330, exercise: 30, start: 570, end: 1110, wind: 60, sleep: 450 };
+
+    const params = new URLSearchParams(location.search);
+    const asked = {
+      wake: parseTime(params.get('wake')),
+      exercise: parseNum(params.get('exercise'), 240, 1),
+      start: parseTime(params.get('start')),
+      end: parseTime(params.get('end')),
+      wind: parseNum(params.get('wind'), 8, 60),
+      sleep: parseNum(params.get('sleep'), 16, 60),
+    };
+    const FROZEN = parseTime(params.get('at'));   // for previews: ?at=1915
+
+    function build(c) {
+      const bed = mod(c.wake - c.sleep, DAY);
+      const windDown = mod(bed - c.wind, DAY);
+      const exEnd = mod(c.wake + c.exercise, DAY);
+      return [
+        { id: 'sleep',    name: 'sleep',     s: bed,      e: c.wake,   color: '#9a8cc8', short: 'wake',      target: 'wake at' },
+        { id: 'exercise', name: 'exercise',  s: c.wake,   e: exEnd,    color: '#8fd18a', short: 'done',      target: 'move until' },
+        { id: 'morning',  name: 'morning',   s: exEnd,    e: c.start,  color: '#9a9a9a', short: 'work',      target: 'work starts' },
+        { id: 'work',     name: 'work',      s: c.start,  e: c.end,    color: '#6fa8dc', short: 'stop',      target: 'stop work at' },
+        { id: 'evening',  name: 'evening',   s: c.end,    e: windDown, color: '#d6b56e', short: 'wind-down', target: 'wind-down at' },
+        { id: 'wind',     name: 'wind down', s: windDown, e: bed,      color: '#e07f5f', short: 'bed',       target: 'lights out' },
+      ];
+    }
+    // Valid when the blocks follow each other round the clock without overlapping.
+    const fits = ps => ps.reduce((t, p) => t + mod(p.e - p.s, DAY), 0) === DAY
+                    && ps.every(p => p.e !== p.s || !['sleep', 'work'].includes(p.id));
+
+    let cfg = { ...DEFAULTS };
+    for (const k in asked) if (asked[k] !== null) cfg[k] = asked[k];
+    let PHASES = build(cfg);
+    if (!fits(PHASES)) {
+      document.getElementById('warn').textContent =
+        'Those settings overlap (e.g. work running into wind-down), so the default day is shown.';
+      cfg = { ...DEFAULTS };
+      PHASES = build(cfg);
+    }
+    const BED = PHASES[0].s;
+
+    // Ring segments: dash trick on a circle, rotated so 00:00 is at the top.
+    const R = 160, C = 2 * Math.PI * R, GAP = 3;
+    const segEls = {};
+    const NS = 'http://www.w3.org/2000/svg';
+    for (const p of PHASES) {
+      const parts = p.e >= p.s ? [[p.s, p.e]] : [[p.s, DAY], [0, p.e]];
+      segEls[p.id] = parts.map(([a, b]) => {
+        const c = document.createElementNS(NS, 'circle');
+        const len = Math.max(0, (b - a) / DAY * C - GAP);
+        Object.entries({
+          cx: 180, cy: 180, r: R, fill: 'none', stroke: p.color, 'stroke-width': 20,
+          'stroke-dasharray': `${len} ${C}`, 'stroke-dashoffset': -(a / DAY * C + GAP / 2),
+          transform: 'rotate(-90 180 180)',
+        }).forEach(([k, v]) => c.setAttribute(k, v));
+        document.getElementById('segs').appendChild(c);
+        return c;
+      });
+    }
+
+    // Schedule row: the times that matter.
+    const ROW = [
+      ['move', cfg.wake, 'exercise'],
+      ['work', `${label(cfg.start)}–${label(cfg.end)}`, 'work'],
+      ['wind-down', PHASES[5].s, 'wind'],
+      ['bed', BED, 'sleep'],
+    ];
+    const rowEls = {};
+    for (const [name, t, id] of ROW) {
+      const li = document.createElement('li');
+      const color = PHASES.find(p => p.id === id).color;
+      li.innerHTML = `<span class="dot" style="background:${color}"></span>`;
+      li.append(`${name} ${typeof t === 'number' ? label(t) : t}`);
+      document.getElementById('schedule').appendChild(li);
+      rowEls[id] = li;
+    }
+
+    const QUOTES = [
+      { text: 'Rest is not idleness.', author: 'John Lubbock' },
+      { text: 'Almost everything will work again if you unplug it for a few minutes — including you.', author: 'Anne Lamott' },
+      { text: 'Time you enjoy wasting is not wasted time.', author: 'Marthe Troly-Curtin' },
+      { text: "The time to relax is when you don't have time for it.", author: 'Sydney J. Harris' },
+      { text: 'There is more to life than increasing its speed.', author: 'Mahatma Gandhi' },
+      { text: 'It is not enough to be busy. The question is: what are we busy about?', author: 'Henry David Thoreau' },
+      { text: 'Wherever you are, be all there.', author: 'Jim Elliot' },
+    ];
+    const MESSAGES = {
+      sleep: 'You should be asleep.',
+      exercise: 'Thirty minutes. Just move.',
+      wind: 'Wind down. Screens off, lights low.',
+    };
+    let quote = null, quoteAt = 0;
+
+    function show(phase) {
+      const el = document.getElementById('message');
+      if (MESSAGES[phase.id]) { el.textContent = MESSAGES[phase.id]; quote = null; return; }
+      if (phase.id === 'work') { el.textContent = ''; quote = null; return; }
+      // Morning and evening: a quote, changed every 30 s.
+      if (!quote || Date.now() - quoteAt > 30000) {
+        let q; do { q = QUOTES[Math.floor(Math.random() * QUOTES.length)]; } while (q === quote && QUOTES.length > 1);
+        quote = q; quoteAt = Date.now();
+        el.textContent = `“${q.text}”`;
+        const a = document.createElement('span'); a.className = 'author'; a.textContent = `— ${q.author}`;
+        el.appendChild(a);
+      }
+    }
+
+    function tick() {
+      const now = new Date();
+      let mins = now.getHours() * 60 + now.getMinutes(), s = now.getSeconds();
+      if (FROZEN !== null) { mins = FROZEN; s = 0; }
+
+      document.getElementById('hhmm').textContent = label(mins);
+      document.getElementById('ss').textContent = pad(s);
+
+      const phase = PHASES.find(p => mod(mins - p.s, DAY) < mod(p.e - p.s, DAY)) || PHASES[0];
+      const left = mod(phase.e - mins, DAY) * 60 - s;
+      const lh = Math.floor(left / 3600), lm = Math.floor(left / 60) % 60, ls = left % 60;
+
+      document.documentElement.style.setProperty('--phase', phase.color);
+      document.getElementById('phase').textContent = phase.name;
+      document.getElementById('countdown').innerHTML =
+        `−${lh}:${pad(lm)}<span class="seconds">:${pad(ls)}</span>`;
+      document.getElementById('target').textContent = `${phase.target} ${label(phase.e)}`;
+
+      for (const p of PHASES) for (const c of segEls[p.id]) c.setAttribute('opacity', p === phase ? 1 : 0.3);
+      for (const id in rowEls) rowEls[id].classList.toggle('active', id === phase.id);
+
+      const ang = (mins + s / 60) / DAY * 2 * Math.PI;
+      const dot = document.getElementById('now');
+      dot.setAttribute('cx', 180 + R * Math.sin(ang));
+      dot.setAttribute('cy', 180 - R * Math.cos(ang));
+      document.getElementById('ring').setAttribute('aria-label',
+        `24-hour day ring: ${phase.name}, ${lh} h ${lm} min until ${phase.target} ${label(phase.e)}`);
+
+      show(phase);
+      document.title = `−${lh}:${pad(lm)} ${phase.short} · day`;
+    }
+
+    tick();
+    setInterval(tick, 1000);
+  </script>
+</body>
+</html>

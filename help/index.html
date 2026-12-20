@@ -62,43 +62,51 @@
   <main>
     <h1><a href="/">muralisc</a> / help</h1>
 
-    <section>
-      <h2>routineclock</h2>
-      <p>Shows the current time, plus time elapsed and remaining inside a daily window. Outside the window it shows a rotating quote. Set the window with URL params.</p>
+    <section id="day">
+      <h2>day</h2>
+      <p>One clock for the whole day, matching the Routine watch app. A 24-hour ring shows six blocks, and the big countdown is to the next deadline in the day.</p>
 
       <table>
-        <tr><th>Param</th><th>Format</th><th>Default</th></tr>
-        <tr><td><code>start</code></td><td><code>HHMM</code> or <code>HH:MM</code> (24h)</td><td>09:30</td></tr>
-        <tr><td><code>end</code></td><td><code>HHMM</code> or <code>HH:MM</code> (24h)</td><td>18:30</td></tr>
+        <tr><th>Block</th><th>Default</th><th>Counts down to</th></tr>
+        <tr><td>exercise</td><td>05:30 – 06:00</td><td>move until 06:00</td></tr>
+        <tr><td>morning</td><td>06:00 – 09:30</td><td>work starts 09:30</td></tr>
+        <tr><td>work</td><td>09:30 – 18:30</td><td>stop work at 18:30</td></tr>
+        <tr><td>evening</td><td>18:30 – 21:00</td><td>wind-down at 21:00</td></tr>
+        <tr><td>wind down</td><td>21:00 – 22:00</td><td>lights out 22:00</td></tr>
+        <tr><td>sleep</td><td>22:00 – 05:30</td><td>wake at 05:30</td></tr>
       </table>
 
-      <p class="note">Three digits work too (<code>930</code> = 09:30). Invalid values (bad format, hour &gt; 23, minute &gt; 59) fall back to the default. The window must not cross midnight: <code>start</code> has to be earlier than <code>end</code>.</p>
+      <p>The browser tab shows the countdown too, e.g. <code>−6:48 stop · day</code>. Mornings and evenings show a quote; sleep, exercise and wind-down show a reminder.</p>
     </section>
 
     <section>
-      <h2>winddownclock</h2>
-      <p>Given a wake-up time, works back to bedtime (wake &minus; sleep) and wind-down (bed &minus; wind), and counts down to the next one: until wind-down during the day, until bed while winding down, and until wake while asleep.</p>
+      <h2>Settings</h2>
+      <p>All optional. Bed is <code>wake</code> minus <code>sleep</code>; wind-down starts <code>wind</code> before bed.</p>
 
       <table>
         <tr><th>Param</th><th>Format</th><th>Default</th></tr>
-        <tr><td><code>wake</code></td><td><code>HHMM</code> or <code>HH:MM</code> (24h)</td><td>06:30</td></tr>
-        <tr><td><code>sleep</code></td><td>hours, decimals ok (0&ndash;16)</td><td>8</td></tr>
+        <tr><td><code>wake</code></td><td><code>HHMM</code> or <code>HH:MM</code> (24h)</td><td>05:30</td></tr>
+        <tr><td><code>exercise</code></td><td>minutes (0&ndash;240)</td><td>30</td></tr>
+        <tr><td><code>start</code></td><td>work start, <code>HHMM</code></td><td>09:30</td></tr>
+        <tr><td><code>end</code></td><td>work end, <code>HHMM</code></td><td>18:30</td></tr>
         <tr><td><code>wind</code></td><td>hours, decimals ok (0&ndash;8)</td><td>1</td></tr>
+        <tr><td><code>sleep</code></td><td>hours, decimals ok (0&ndash;16)</td><td>7.5</td></tr>
+        <tr><td><code>at</code></td><td><code>HHMM</code>: freeze the clock, for a preview</td><td>now</td></tr>
       </table>
 
-      <p class="note">With the defaults: wind-down 21:30, bed 22:30, wake 06:30. Invalid values fall back to the default.</p>
+      <p class="note">Three digits work too (<code>930</code> = 09:30). Invalid values fall back to the default. If the settings make blocks overlap (say, work ending after wind-down starts), the page shows the default day and says so.</p>
+      <p class="note">The defaults match <code>Schedule.swift</code> in the watch app. Change both together.</p>
+      <p class="note"><code>/routineclock/</code> and <code>/winddownclock/</code> now redirect here, keeping their settings.</p>
     </section>
 
     <section>
       <h2>Examples</h2>
       <ul>
-        <li><a href="/routineclock/">/routineclock/<span>defaults: 09:30 – 18:30</span></a></li>
-        <li><a href="/routineclock/?start=0800&amp;end=1700">/routineclock/?start=0800&amp;end=1700<span>08:00 – 17:00</span></a></li>
-        <li><a href="/routineclock/?start=10:00&amp;end=19:00">/routineclock/?start=10:00&amp;end=19:00<span>colon format</span></a></li>
-        <li><a href="/routineclock/?end=1600">/routineclock/?end=1600<span>only one param: 09:30 – 16:00</span></a></li>
-        <li><a href="/winddownclock/">/winddownclock/<span>defaults: wake 06:30, 8h sleep, 1h wind-down</span></a></li>
-        <li><a href="/winddownclock/?wake=0700">/winddownclock/?wake=0700<span>wind-down 22:00, bed 23:00</span></a></li>
-        <li><a href="/winddownclock/?wake=6:00&amp;sleep=7.5&amp;wind=0.5">/winddownclock/?wake=6:00&amp;sleep=7.5&amp;wind=0.5<span>wind-down 22:00, bed 22:30</span></a></li>
+        <li><a href="/day/">/day/<span>defaults: wake 05:30, work 09:30 – 18:30, bed 22:00</span></a></li>
+        <li><a href="/day/?at=1915">/day/?at=1915<span>preview the evening</span></a></li>
+        <li><a href="/day/?start=0800&amp;end=1700">/day/?start=0800&amp;end=1700<span>work 08:00 – 17:00</span></a></li>
+        <li><a href="/day/?wake=0630&amp;sleep=8">/day/?wake=0630&amp;sleep=8<span>wind-down 21:30, bed 22:30</span></a></li>
+        <li><a href="/day/?exercise=45">/day/?exercise=45<span>exercise 05:30 – 06:15</span></a></li>
       </ul>
     </section>
   </main>
